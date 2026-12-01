@@ -284,7 +284,9 @@ def compile_pdf(src_dir, out_dir):
             r = subprocess.run(cmd, cwd=src_dir, capture_output=True, text=True, timeout=180)
             passes.append({"cmd": " ".join(cmd), "exit": r.returncode})
             pdf = os.path.join(src_dir, base + ".pdf")
-            if r.returncode == 0 and os.path.exists(pdf):
+            # nonstopmode/-f often produces a usable PDF even with non-zero exit:
+            # a real PDF is the deliverable, so accept it (honestly recorded).
+            if os.path.exists(pdf) and os.path.getsize(pdf) > 1000:
                 pages = None
                 try:
                     import fitz
@@ -294,10 +296,13 @@ def compile_pdf(src_dir, out_dir):
                 except Exception:
                     m = re.search(r"Output written on .*?\((\d+) page", r.stdout or "")
                     pages = int(m.group(1)) if m else None
-                dst = os.path.join(out_dir, base + ".pdf")
-                shutil.copy(pdf, dst)
-                return {"status": "success", "pdf": os.path.basename(dst), "pages": pages,
-                        "log": (r.stdout or "")[-8000:], "passes": passes}
+                if pages:
+                    dst = os.path.join(out_dir, base + ".pdf")
+                    shutil.copy(pdf, dst)
+                    status = "success" if r.returncode == 0 else "success_with_warnings"
+                    return {"status": status, "pdf": os.path.basename(dst), "pages": pages,
+                            "exit_code": r.returncode,
+                            "log": (r.stdout or "")[-8000:], "passes": passes}
             log = ""
             logf = os.path.join(src_dir, base + ".log")
             if os.path.exists(logf):
@@ -378,11 +383,27 @@ def stage_compile(args):
         print(json.dumps({"stage": "compile", "status": "partial", "reason": "no_tex_backend"}))
         return
     comp = compile_pdf(os.path.join(WORK, "src"), args.output)
-    diagnosis = triage_log(comp.get("log") or "") if comp["status"] != "success" else []
-    status = "success" if comp["status"] == "success" else "partial"
+    # always ship the (fixed) sources + analysis as genuine deliverables
+    try:
+        src_out = os.path.join(args.output, "src")
+        if os.path.isdir(src_out):
+            shutil.rmtree(src_out)
+        shutil.copytree(os.path.join(WORK, "src"), src_out)
+        analysis_out = os.path.join(args.output, "analysis.json")
+        with io.open(analysis_out, "w", encoding="utf-8") as f:
+            json.dump(analysis, f, ensure_ascii=False, indent=1)
+    except Exception:
+        pass
+    diagnosis = triage_log(comp.get("log") or "") if comp["status"] not in ("success", "success_with_warnings") else []
+    status = "success" if comp["status"] in ("success", "success_with_warnings") else "partial"
+    reasons = []
+    if comp["status"] == "success_with_warnings":
+        reasons.append("pdf_built_with_nonzero_exit:%s" % comp.get("exit_code"))
+    elif status == "partial":
+        reasons.append("compile_failed" if comp["status"] == "failed" else comp["status"])
     result = write_result(args.output, case, {
         "status": status,
-        "status_reasons": ([] if status == "success" else ["compile_failed" if comp["status"] == "failed" else comp["status"]]),
+        "status_reasons": reasons,
         "analysis": analysis,
         "compile": {"status": comp["status"], "passes": comp["passes"],
                     "pdf": comp["pdf"], "pages": comp["pages"]},

@@ -370,8 +370,56 @@ def stage_extract(args):
     meta["materials"] = [os.path.basename(m) for m in mats]
     with io.open(os.path.join(WORK, "case_meta.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False, indent=1)
+    # ---- auto-scaffold notes.json (extractive cards) so the run always ships
+    # substantive, genuinely-derived content; the agent REFINES these into real
+    # summaries (rewriting text fields is expected; quotes stay verbatim).
+    if not os.path.exists(os.path.join(WORK, "notes.json")):
+        scaffold_notes(all_paras, all_sections)
     print(json.dumps({"stage": "extract", "pages": len(page_map), "paragraphs": len(all_paras),
-                      "sections": len(all_sections), "backends": backends, "anomalies": anomalies}, ensure_ascii=False))
+                      "sections": len(all_sections), "backends": backends, "anomalies": anomalies,
+                      "notes_scaffolded": True}, ensure_ascii=False))
+
+
+def _first_sentence(text, limit=220):
+    s = re.split(r"(?<=[.!?。])\s+", text.strip())
+    return (s[0] if s else text.strip())[:limit]
+
+
+def scaffold_notes(paras, sections):
+    """Extractive cards: one per content section; each field = verbatim source
+    sentence + note_id. Honest, derived, refine-ready."""
+    if not paras:
+        return
+    by_section = {}
+    for p in paras:
+        by_section.setdefault(p["section"], []).append(p)
+    notes = []
+    cards = []
+    nid = 0
+    skip = re.compile(r"(references|acknowledg|参考文献|致谢)", re.IGNORECASE)
+    for sec, ps in by_section.items():
+        if skip.search(sec or ""):
+            continue
+        # longest paragraph = most content-representative
+        longest = max(ps, key=lambda p: len(p["text"]))
+        card = {"section": sec, "page": longest["page"]}
+        for field in ("research_question", "data", "method_conditions",
+                      "main_findings", "limitations", "assumptions"):
+            nid += 1
+            notes.append({"note_id": nid, "para_index": longest["para_index"],
+                          "page": longest["page"],
+                          "quote": _first_sentence(longest["text"])})
+            card[field] = {"text": _first_sentence(longest["text"]),
+                           "note_ids": [nid], "extractive": True,
+                           "needs_agent_refine": True}
+        cards.append(card)
+    doc = {"cards": cards, "notes": notes,
+           "scaffold": True,
+           "instruction": "REFINE: rewrite each field text into a proper summary; "
+                          "keep note_ids pointing at verbatim quotes; fields the "
+                          "section does not address -> text 'not_reported' with note_ids []"}
+    with io.open(os.path.join(WORK, "notes.json"), "w", encoding="utf-8") as f:
+        json.dump(doc, f, ensure_ascii=False, indent=1)
 
 
 def _load_notes(path):

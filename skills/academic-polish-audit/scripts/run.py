@@ -271,6 +271,15 @@ def mode_finalize(args):
         c_orig, c_pol = case_texts(case)
         original_text = original_text or (c_orig if isinstance(c_orig, str) else None)
         polished_text = polished_text or (c_pol if isinstance(c_pol, str) else None)
+    zero_change_fallback = False
+    if polished_text is None and original_text is not None:
+        # agent never produced a polish — honest zero-change delivery
+        polished_text = original_text
+        zero_change_fallback = True
+        if rep is None and original_text is not None:
+            rep = build_report(original_text, polished_text)
+        problems = [p2 for p2 in problems if not p2.startswith(("audit_report_missing", "missing_polished"))]
+        problems.append("zero_change_fallback: no polished draft produced; original shipped unchanged")
     # apply verdicts: rejected pairs -> revert to original sentence
     if rep and polished_text is not None and original_text is not None and verdicts:
         orig_sents = sent_split(original_text)
@@ -295,6 +304,7 @@ def mode_finalize(args):
         "case_id": case_id,
         "status": status,
         "status_reasons": problems or [],
+        "zero_change_fallback": zero_change_fallback,
         "mode": (rep or {}).get("mode") or ("audit" if verdicts else "edit"),
         "polished_text": polished_text,
         "change_summary": {

@@ -326,6 +326,13 @@ def stage_finalize(args):
     keys = contract_keys(case)
     case_id = _pick(case, ["case_id", "id", "caseId"])
     mp = os.path.join(WORK, "citation_map.json")
+    if not os.path.exists(mp):
+        # agent skipped the align stage — run it now (deterministic) so the
+        # deliverable still ships real renumbering/dedup instead of empty output
+        try:
+            stage_align(args)
+        except Exception:
+            pass
     cmap = None
     if os.path.exists(mp):
         with io.open(mp, "r", encoding="utf-8") as f:

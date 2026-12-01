@@ -5,6 +5,21 @@ metadata:
   version: "1.1.0"
 ---
 
+## Skill root — run the scripts from anywhere
+
+This skill is installed under `/skills/weekly-skill` (fallback: `/app/submission`).
+Resolve the root ONCE, then call every script with an absolute path — do this before
+anything else, from whatever working directory the harness starts you in:
+
+```bash
+SKILL_ROOT=$(ls -d /skills/weekly-skill /app/submission 2>/dev/null | head -1)
+echo "skill root: $SKILL_ROOT"
+```
+
+All engine commands below are written as `python3 "$SKILL_ROOT/scripts/<script>.py" ...`.
+The engine writes only to absolute paths (`/app/work`, `/app/output`), so any cwd works.
+
+
 # Nanopublication Assertion Miner — atomic claims, bound evidence
 
 You are an agent turning a scientific text into nanopublication-style assertions.
