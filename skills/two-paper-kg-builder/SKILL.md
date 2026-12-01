@@ -2,7 +2,7 @@
 name: two-paper-kg-builder
 description: Build a knowledge graph across two supplied papers — nodes/edges each carrying source_id + paragraph_id + verbatim short quote, cross-paper alias candidates merged only with recorded rationale, conflicts and different-objects preserved (never forcing merges), and at least three actually-executed queries with results and evidence. Use for 知识图谱构建、实体关系抽取、跨篇实体对齐、KG 查询、alias reconciliation; JATS paragraph ids are the locations (no PDF page numbers invented).
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 ## Skill root — run the scripts from anywhere

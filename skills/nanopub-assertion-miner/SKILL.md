@@ -2,7 +2,7 @@
 name: nanopub-assertion-miner
 description: Decompose scientific conclusions into atomic, independently checkable assertions — each with subject/predicate/object (+qualifier), minimal sufficient evidence quoted verbatim with its source location, and provenance metadata — serialized exactly to the requested schema with light direction/role checks and honest marking of what the material does not support. Use for Nanopublication、断言拆解、claim extraction、证据绑定、知识单元构建; serialization follows the case's output_contract field-by-field.
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 ## Skill root — run the scripts from anywhere

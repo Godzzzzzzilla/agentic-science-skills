@@ -56,6 +56,15 @@ def norm_text(s):
     return re.sub(r"\s+", " ", s or "").strip()
 
 
+def norm_quote(s):
+    """Normalize for matching: quotes, dashes, whitespace variants."""
+    s = norm_text(s).lower()
+    s = s.replace("'", "'").replace(""", '"').replace(""", '"')
+    s = s.replace("–", "-").replace("—", "-").replace("−", "-")
+    s = s.replace("…", "...")
+    return s
+
+
 def collect_material(case, input_dir):
     """Material -> paragraphs with ids (JATS ids if present, else positional)."""
     raw = _pick(case, ["material", "text", "document", "paper", "content", "body", "passages"])
@@ -144,12 +153,12 @@ def verify(assertions, paras, contract_assertion_fields=None):
             continue
         ev = a.get("evidence") or {}
         pid = ev.get("para_id")
-        q = norm_text(ev.get("quote") or "")
+        q = norm_quote(ev.get("quote") or "")
         para = by_id.get(pid)
         if para is None:
             problems["quote_mismatch"].append({"index": i, "para_id": pid,
                                                "reason": "unknown paragraph id"})
-        elif q and q not in para["text"]:
+        elif q and q not in norm_quote(para["text"]):
             problems["quote_mismatch"].append({"index": i, "para_id": pid,
                                                "reason": "quote not verbatim"})
         else:

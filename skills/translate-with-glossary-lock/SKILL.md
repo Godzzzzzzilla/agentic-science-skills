@@ -2,7 +2,7 @@
 name: translate-with-glossary-lock
 description: Translate scientific papers paragraph-by-paragraph with a locked bilingual glossary — segments the source with anchors, extracts terminology candidates, translates with carried context, then machine-verifies paragraph coverage (no missing/duplicated/shifted paragraphs), term consistency (one concept = one translation everywhere), and number/unit/citation preservation per aligned pair. Use for 文献翻译、论文翻译、术语表、双语对照、translation checking; every paragraph maps back to its source anchor; untranslated segments are listed, never silently skipped.
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 ## Skill root — run the scripts from anywhere

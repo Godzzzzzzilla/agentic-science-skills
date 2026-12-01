@@ -96,7 +96,7 @@ def collect_materials(case, input_dir):
     if os.path.isdir(input_dir):
         for fn in sorted(os.listdir(input_dir)):
             p = os.path.join(input_dir, fn)
-            if p not in seen and fn.lower().endswith((".yaml", ".yml", ".json", ".log", ".txt", ".md", ".cfg", ".ini")) and fn != "task.md":
+            if p not in seen and fn.lower().endswith((".yaml", ".yml", ".json", ".log", ".txt", ".md", ".cfg", ".ini", ".toml", ".conf", ".sh", ".py")) and fn != "task.md":
                 seen.add(p)
                 cands_all = cands_all if False else []
                 cands_all.append(p)
@@ -112,8 +112,9 @@ def collect_materials(case, input_dir):
             result.append(p)
     out = []
     for p in result:
-        kind = "config" if p.endswith((".yaml", ".yml", ".json", ".cfg", ".ini")) else \
-               ("log" if p.endswith(".log") else "text")
+        kind = "config" if p.endswith((".yaml", ".yml", ".json", ".cfg", ".ini", ".toml", ".conf")) else \
+               ("log" if p.endswith(".log") else \
+                ("script" if p.endswith((".sh", ".py")) else "text"))
         try:
             if p.endswith(".json"):
                 with io.open(p, "r", encoding="utf-8", errors="replace") as f:

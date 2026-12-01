@@ -2,7 +2,7 @@
 name: methods-repro-writer
 description: Write methods & experimental sections with a parameter table where every value carries its source (config / log / manuscript / author-confirm / not_reported) and a reproduction checklist — with tolerant verification (missing fields become null, never rejections). Use for 方法章节、实验设置、参数溯源、复现清单、methods writing; no cross-validation gates that zero-score hidden cases; partial results always ship.
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 ## Skill root — run the scripts from anywhere

@@ -1,6 +1,6 @@
 # methods-repro-writer resource manifest
 skill: methods-repro-writer
-version: 1.1.0
+version: 1.2.0
 entry: SKILL.md
 github: https://github.com/Godzzzzzzilla/agentic-science-skills/tree/main/skills/methods-repro-writer
 files:

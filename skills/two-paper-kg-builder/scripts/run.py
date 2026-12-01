@@ -54,6 +54,14 @@ def norm_text(s):
     return re.sub(r"\s+", " ", s or "").strip()
 
 
+def norm_quote(s):
+    """Normalize for matching: quotes, dashes, whitespace variants."""
+    s = norm_text(s).lower()
+    s = s.replace("'", "'").replace(""", '"').replace(""", '"')
+    s = s.replace("–", "-").replace("—", "-").replace("−", "-")
+    return s
+
+
 def read_first_json(input_dir, names):
     for n in names:
         p = os.path.join(input_dir, n)
@@ -147,11 +155,11 @@ def verify_graph(graph, corpus):
         if nid in node_ids:
             problems["integrity_bad"].append({"item": nid, "reason": "duplicate node_id"})
         node_ids.add(nid)
-        q = norm_text(n.get("quote") or "")
+        q = norm_quote(n.get("quote") or "")
         src = n.get("source_id")
         pid = n.get("para_id")
         text = para_index.get((src, pid))
-        if q and text is not None and q not in text:
+        if q and text is not None and q not in norm_quote(text):
             problems["provenance_bad"].append({"item": nid, "source_id": src,
                                                "para_id": pid, "reason": "quote not verbatim"})
         elif text is None:
@@ -161,11 +169,11 @@ def verify_graph(graph, corpus):
         if e.get("from") not in node_ids or e.get("to") not in node_ids:
             problems["integrity_bad"].append({"item": e.get("edge_id"),
                                               "reason": "endpoint missing"})
-        q = norm_text(e.get("quote") or "")
+        q = norm_quote(e.get("quote") or "")
         src = e.get("source_id")
         pid = e.get("para_id")
         text = para_index.get((src, pid))
-        if q and text is not None and q not in text:
+        if q and text is not None and q not in norm_quote(text):
             problems["provenance_bad"].append({"item": e.get("edge_id"), "source_id": src,
                                                "para_id": pid, "reason": "quote not verbatim"})
     node_by_id = {n.get("node_id"): n for n in (graph.get("nodes") or [])}
