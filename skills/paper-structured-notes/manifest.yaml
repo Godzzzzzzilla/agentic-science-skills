@@ -1,6 +1,6 @@
 # paper-structured-notes resource manifest
 skill: paper-structured-notes
-version: 1.1.0
+version: 1.2.0
 entry: SKILL.md
 github: https://github.com/Godzzzzzzilla/agentic-science-skills/tree/main/skills/paper-structured-notes
 files:

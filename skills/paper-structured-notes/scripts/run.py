@@ -261,21 +261,122 @@ CAPTION_RE = re.compile(r"^(?:图|表|Figure|Fig\.?|Table)\s*\.?\s*\d+", re.IGNO
 
 
 def detect_header(line, next_line=""):
+    """Improved section header detection with more format variants."""
     s = line.strip()
     if not (2 < len(s) <= 90):
         return None
     if CAPTION_RE.match(s):
         return None
-    # numbered heading like "2.1 Thermal analysis" — short, ends w/o period, Next not continuation
-    if re.match(r"^\d+(?:\.\d+)*\.?\s+\S", s) and not s.endswith("."):
+    # numbered heading: "1.", "1.1", "1.1.1", "A.", "I."
+    if re.match(r"^(?:[A-Z]|[0-9]+)(?:\.[0-9]+)*\.?\s+\S", s) and not s.endswith("."):
         return s
-    if HEADER_RE.match(s) and not s.endswith(".") and (next_line is None or next_line.strip() == "" or next_line[:1].isupper() or True):
-        m = re.match(r"^[ivx]+\.", s)
-        if m or len(s.split()) <= 12:
-            return s
-    if CN_HEADER_RE.match(s):
+    # unnumbered common headers (case-insensitive)
+    common = {
+        "abstract", "summary", "introduction", "background", "related work",
+        "methods", "methodology", "materials and methods", "experimental",
+        "experimental setup", "experimental procedures", "results",
+        "results and discussion", "discussion", "conclusions", "conclusion",
+        "acknowledgments", "acknowledgements", "references", "bibliography",
+        "supplementary material", "supplementary materials", "data availability",
+        "appendix", "appendices",
+    }
+    if s.lower() in common:
+        return s
+    # unnumbered with colon: "Abstract:", "Introduction:"
+    if re.match(r"^(?:abstract|introduction|methods|results|discussion|conclusions?)\s*:?\s*$", s, re.IGNORECASE):
+        return s
+    # Chinese headers
+    cn_headers = {
+        "摘要", "引言", "前言", "相关工作", "方法", "材料与方法", "实验", "实验方法",
+        "实验设置", "结果", "结果与讨论", "讨论", "结论", "结论与展望", "致谢",
+        "参考文献", "附录",
+    }
+    if s in cn_headers:
+        return s
+    # Chinese with numbering: "一、引言", "1. 引言"
+    if re.match(r"^[一二三四五六七八九十]+[、.]\s*\S", s):
         return s
     return None
+
+
+def classify_paragraph(text):
+    """Classify paragraph content type for card field assignment.
+    
+    Returns a dict mapping field names to relevance scores (0-10).
+    Higher score = more relevant for that field.
+    """
+    t = text.lower()
+    scores = {
+        "research_question": 0, "data": 0, "method_conditions": 0,
+        "main_findings": 0, "limitations": 0, "assumptions": 0,
+    }
+    # Research question indicators
+    if re.search(r"\b(aim|goal|objective|purpose|question|investigate|explore|study|research)\b", t):
+        scores["research_question"] += 3
+    if re.search(r"\b(problem|challenge|issue|gap)\b", t):
+        scores["research_question"] += 2
+    # Data indicators
+    if re.search(r"\b(data|dataset|sample|subjects|participants|corpus|collection)\b", t):
+        scores["data"] += 3
+    if re.search(r"\b(collected|gathered|obtained|acquired)\b", t):
+        scores["data"] += 2
+    # Method conditions indicators
+    if re.search(r"\b(method|approach|technique|algorithm|procedure|protocol)\b", t):
+        scores["method_conditions"] += 3
+    if re.search(r"\b(parameter|setting|configuration|hyperparameter|temperature|pressure|concentration)\b", t):
+        scores["method_conditions"] += 2
+    if re.search(r"\b(implemented|performed|conducted|executed)\b", t):
+        scores["method_conditions"] += 1
+    # Main findings indicators
+    if re.search(r"\b(result|finding|show|demonstrate|achieve|improve|increase|decrease)\b", t):
+        scores["main_findings"] += 3
+    if re.search(r"\b(significant|significantly|statistically|outperform|superior)\b", t):
+        scores["main_findings"] += 2
+    if re.search(r"\b(observed|found|discovered|revealed)\b", t):
+        scores["main_findings"] += 2
+    # Limitations indicators
+    if re.search(r"\b(limitation|weakness|constraint|caveat|drawback|shortcoming)\b", t):
+        scores["limitations"] += 3
+    if re.search(r"\b(future|further|next|ongoing)\b", t):
+        scores["limitations"] += 2
+    if re.search(r"\b(however|although|though|but)\b", t):
+        scores["limitations"] += 1
+    # Assumptions indicators
+    if re.search(r"\b(assumption|premise|hypothesis|postulate)\b", t):
+        scores["assumptions"] += 3
+    if re.search(r"\b(assume|presume|suppose)\b", t):
+        scores["assumptions"] += 2
+    if re.search(r"\b(simplif|approximat|ideal)\b", t):
+        scores["assumptions"] += 1
+    return scores
+
+
+def select_best_paragraphs(paras, field, top_n=2):
+    """Select top N paragraphs most relevant for a given field."""
+    scored = []
+    for p in paras:
+        scores = classify_paragraph(p["text"])
+        scored.append((scores.get(field, 0), p))
+    # Sort by score descending, then by text length (longer = more info)
+    scored.sort(key=lambda x: (-x[0], -len(x[1]["text"])))
+    # Return top N with score > 0, or fallback to longest paragraph
+    result = [p for score, p in scored[:top_n] if score > 0]
+    if not result and paras:
+        result = [max(paras, key=lambda p: len(p["text"]))]
+    return result[:top_n]
+
+
+def _first_sentence(text, limit=220):
+    """Extract first sentence with proper sentence boundary detection."""
+    # Protect common abbreviations
+    prot = text
+    for ab in ("et al.", "e.g.", "i.e.", "cf.", "vs.", "Fig.", "Figs.", "Eq.", "Eqs.",
+               "Ref.", "Refs.", "approx.", "ca.", "no.", "No.", "St.", "Prof.", "Dr.",
+               "Ph.D.", "M.D.", "B.S.", "M.S."):
+        prot = prot.replace(ab, ab.replace(".", "∯"))
+    parts = re.split(r"(?<=[.!?。])\s+(?=[A-Z\u4e00-\u9fff(“\"\d])", prot)
+    first = parts[0].replace("∯", ".") if parts else text
+    return first.strip()[:limit]
 
 
 def segment_pages(pages):
@@ -386,8 +487,12 @@ def _first_sentence(text, limit=220):
 
 
 def scaffold_notes(paras, sections):
-    """Extractive cards: one per content section; each field = verbatim source
-    sentence + note_id. Honest, derived, refine-ready."""
+    """Improved extractive cards with content-type-based field assignment.
+    
+    Each card field is filled with the most relevant paragraph(s) for that field,
+    not just the longest paragraph. Fields the section doesn't address are marked
+    'not_reported' rather than filled with irrelevant text.
+    """
     if not paras:
         return
     by_section = {}
@@ -397,22 +502,32 @@ def scaffold_notes(paras, sections):
     cards = []
     nid = 0
     skip = re.compile(r"(references|acknowledg|参考文献|致谢)", re.IGNORECASE)
+    
     for sec, ps in by_section.items():
         if skip.search(sec or ""):
             continue
-        # longest paragraph = most content-representative
-        longest = max(ps, key=lambda p: len(p["text"]))
-        card = {"section": sec, "page": longest["page"]}
+        card = {"section": sec, "page": ps[0]["page"]}
+        
+        # For each field, select the most relevant paragraphs
         for field in ("research_question", "data", "method_conditions",
                       "main_findings", "limitations", "assumptions"):
-            nid += 1
-            notes.append({"note_id": nid, "para_index": longest["para_index"],
-                          "page": longest["page"],
-                          "quote": _first_sentence(longest["text"])})
-            card[field] = {"text": _first_sentence(longest["text"]),
-                           "note_ids": [nid], "extractive": True,
-                           "needs_agent_refine": True}
+            relevant = select_best_paragraphs(ps, field, top_n=2)
+            if relevant:
+                # Use the best paragraph's first sentence
+                best = relevant[0]
+                nid += 1
+                quote = _first_sentence(best["text"])
+                notes.append({"note_id": nid, "para_index": best["para_index"],
+                              "page": best["page"], "quote": quote})
+                # Summarize with first sentence of best paragraph
+                card[field] = {"text": quote, "note_ids": [nid],
+                               "extractive": True, "needs_agent_refine": True}
+            else:
+                # No relevant paragraph found - mark as not_reported
+                card[field] = {"text": "not_reported", "note_ids": [],
+                               "extractive": False, "needs_agent_refine": False}
         cards.append(card)
+    
     doc = {"cards": cards, "notes": notes,
            "scaffold": True,
            "instruction": "REFINE: rewrite each field text into a proper summary; "

@@ -1,6 +1,6 @@
 # claim-grounded-intro resource manifest
 skill: claim-grounded-intro
-version: 1.1.0
+version: 1.2.0
 entry: SKILL.md
 github: https://github.com/Godzzzzzzilla/agentic-science-skills/tree/main/skills/claim-grounded-intro
 files:

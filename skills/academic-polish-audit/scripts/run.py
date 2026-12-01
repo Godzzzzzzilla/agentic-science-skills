@@ -50,7 +50,10 @@ def sent_split(text):
     prot = text
     for ab in ("et al.", "e.g.", "i.e.", "cf.", "vs.", "Fig.", "Figs.", "Eq.", "Eqs.",
                "Ref.", "Refs.", "approx.", "ca.", "no.", "No.", "St.", "Prof.", "Dr.",
-               "approx ."):
+               "Ph.D.", "M.D.", "B.Sc.", "M.Sc.", "D.Sc.", "i.p.", "resp.", "cf. ",
+               "al.", "Ed.", "eds.", "Vol.", "vols.", "Chap.", "Sec.", "secs.",
+               "Jan.", "Feb.", "Mar.", "Apr.", "Jun.", "Jul.", "Aug.", "Sep.", "Sept.",
+               "Oct.", "Nov.", "Dec."):
         prot = prot.replace(ab, ab.replace(".", "∯"))
     parts = re.split(r"(?<=[.!?。])\s+(?=[A-Z\u4e00-\u9fff(“\"\d])", prot)
     out = []

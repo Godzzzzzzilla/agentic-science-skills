@@ -92,13 +92,13 @@ def parse_references(block):
         return []
     # split entries: [n] style or n. style at line starts
     entries = []
-    matches = list(re.finditer(r"(?m)^\s*(?:\[(\d+)\]|(\d+)[.\)])\s*(.*)$", block))
+    matches = list(re.finditer(r"(?m)^\s*(?:\[(\d+)\]|(\d+)[.\)]\s*|(\d+)\s*[-–]\s*)\s*(.*)$", block))
     if len(matches) >= 3:
         for idx, m in enumerate(matches):
             end = matches[idx + 1].start() if idx + 1 < len(matches) else len(block)
             body = block[m.start():end]
-            body = re.sub(r"(?m)^\s*(?:\[\d+\]|\d+[.\)])\s*", "", body).strip()
-            label = m.group(1) or m.group(2)
+            body = re.sub(r"(?m)^\s*(?:\[\d+\]|\d+[.\)]\s*|\d+\s*[-–]\s*)\s*", "", body).strip()
+            label = m.group(1) or m.group(2) or m.group(3)
             entries.append(parse_entry_body(body, int(label)))
     else:
         # blank-line separated entries

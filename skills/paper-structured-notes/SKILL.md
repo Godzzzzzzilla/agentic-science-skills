@@ -2,7 +2,7 @@
 name: paper-structured-notes
 description: Build verifiable, section-grounded reading notes from a scientific paper: extract full text with page anchors, cut it into per-section note cards (research question / data / method conditions / main findings / limitations / assumptions), and bind every card to exact character-span anchors that an audit script can re-slice from the source. Use for 文献总结、结构化笔记、论文卡片、逐节笔记、六字段阅读卡片; fields the paper does not report are marked not_reported, never invented.
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 ## Skill root — run the scripts from anywhere

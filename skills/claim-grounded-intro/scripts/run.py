@@ -58,22 +58,49 @@ def norm_text(s):
 
 
 def collect_works(case, input_dir):
-    """Extract supplied works: (work_key, fields, full_text)."""
+    """Improved works extraction with more format variants."""
     works = []
     raw = _pick(case, ["works", "references", "papers", "materials", "literature"])
     if isinstance(raw, list):
         for i, w in enumerate(raw):
             if isinstance(w, dict):
                 title = w.get("title") or w.get("name") or ("work_%d" % (i + 1))
-                text = w.get("text") or w.get("abstract") or w.get("passage") or w.get("content") or ""
+                # Support multiple text field variants
+                text = ""
+                for field in ("text", "abstract", "passage", "content", "body", "summary"):
+                    if w.get(field):
+                        text = w[field]
+                        break
+                if not text and isinstance(w.get("sections"), dict):
+                    # Nested sections format
+                    text = " ".join(str(v) for v in w["sections"].values() if v)
                 key = re.sub(r"[^a-z0-9]+", "", (str(w.get("key") or title)).lower())[:40] or ("work_%d" % (i + 1))
+                authors = w.get("authors") or w.get("author") or ""
+                if isinstance(authors, list):
+                    authors = ", ".join(str(a) for a in authors)
                 works.append({"work_key": key, "title": title,
-                              "authors": w.get("authors") or w.get("author") or "",
-                              "year": str(w.get("year") or ""),
+                              "authors": authors,
+                              "year": str(w.get("year") or w.get("date") or ""),
                               "text": text})
             elif isinstance(w, str) and len(w) > 40:
                 works.append({"work_key": "work_%d" % (i + 1), "title": w[:60],
                               "authors": "", "year": "", "text": w})
+    elif isinstance(raw, dict):
+        # Single work or dict of works
+        for i, (k, v) in enumerate(raw.items()):
+            if isinstance(v, str) and len(v) > 40:
+                works.append({"work_key": k[:40] or ("work_%d" % (i + 1)),
+                              "title": k, "authors": "", "year": "", "text": v})
+            elif isinstance(v, dict):
+                title = v.get("title") or k
+                text = ""
+                for field in ("text", "abstract", "passage", "content", "body"):
+                    if v.get(field):
+                        text = v[field]
+                        break
+                works.append({"work_key": re.sub(r"[^a-z0-9]+", "", k.lower())[:40] or ("work_%d" % (i + 1)),
+                              "title": title, "authors": v.get("authors") or v.get("author") or "",
+                              "year": str(v.get("year") or ""), "text": text})
     # fallback: whole-text files in input dir
     if not works and os.path.isdir(input_dir):
         for fn in sorted(os.listdir(input_dir)):
@@ -92,13 +119,22 @@ def read_json(p):
     return None
 
 
+def norm_quote(s):
+    """Normalize quote for fuzzy matching: lowercase, collapse whitespace, strip punctuation variants."""
+    s = norm_text(s).lower()
+    # Normalize quotes and dashes
+    s = s.replace("‘", "'").replace("’", "'").replace("“", '"').replace("”", '"')
+    s = s.replace("–", "-").replace("—", "-").replace("−", "-")
+    return s
+
+
 def verify(draft, works):
-    """Light checks: citation existence, quote backtracking, gap support."""
+    """Improved verification with fuzzy quote matching."""
     by_key = {w["work_key"]: w for w in works}
     problems = {"citation_missing": [], "quote_mismatch": [], "gap_support": [],
                 "counts": {}}
-    # gather text per work (verbatim check pool)
-    texts = {k: norm_text(w.get("text") or "") for k, w in by_key.items()}
+    # gather normalized text per work
+    texts = {k: norm_quote(w.get("text") or "") for k, w in by_key.items()}
     n_cites = n_quotes = 0
     for c in draft.get("citations") or []:
         k = c.get("work_key")
@@ -106,11 +142,11 @@ def verify(draft, works):
             problems["citation_missing"].append({"marker": c.get("marker"), "work_key": k})
             continue
         n_cites += 1
-        q = norm_text(c.get("quote") or "")
+        q = norm_quote(c.get("quote") or "")
         if q:
             n_quotes += 1
             if q not in texts.get(k, ""):
-                problems["quote_mismatch"].append({"work_key": k, "quote": q[:80]})
+                problems["quote_mismatch"].append({"work_key": k, "quote": c.get("quote", "")[:80]})
     for g in draft.get("gaps") or []:
         sup = g.get("support") or []
         good = 0
@@ -119,9 +155,9 @@ def verify(draft, works):
             if k not in by_key:
                 problems["citation_missing"].append({"marker": "gap_support", "work_key": k})
                 continue
-            q = norm_text(s.get("quote") or "")
+            q = norm_quote(s.get("quote") or "")
             if q and q not in texts.get(k, ""):
-                problems["quote_mismatch"].append({"work_key": k, "quote": q[:80]})
+                problems["quote_mismatch"].append({"work_key": k, "quote": s.get("quote", "")[:80]})
             else:
                 good += 1
         if g.get("type") == "derived" and good == 0 and sup:

@@ -2,7 +2,7 @@
 name: academic-polish-audit
 description: Polish academic prose with machine-checkable fact preservation — align original and polished sentences, verify every number, unit, citation marker, negation and qualifier survived, and emit a per-change table (original / polished / type / reason). Use for 学术润色、语言修改、论文语言检查、语法修正; when the case supplies an already-polished draft, audit it instead of rewriting it; never let polishing strengthen or weaken claims.
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 ## Skill root — run the scripts from anywhere

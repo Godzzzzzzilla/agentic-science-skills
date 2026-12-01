@@ -2,7 +2,7 @@
 name: latex-resilient-compile
 description: Analyze, fix and compile LaTeX sources with a resilient loop — unescaped-& counting with real line numbers, template field analysis, multi-pass compilation with error triage (missing package / math mode / environment closure / file not found), and a degrade-not-die guarantee: a failed compile still ships a full diagnosis (file, line, root cause) and a partial result. Use for LaTeX 编译、LaTeX 修改、编译错误诊断、表格转义、模板适配; compile failures are diagnostics, not verdicts.
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 ## Skill root — run the scripts from anywhere

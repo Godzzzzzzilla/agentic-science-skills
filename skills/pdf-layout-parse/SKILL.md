@@ -2,7 +2,7 @@
 name: pdf-layout-parse
 description: Parse scientific PDFs into verifiable structure — column-aware reading order (no cross-column concatenation), cross-column and cross-page paragraph continuation, header/footer separation, table region detection with cell-grid extraction, footnote capture, formula-region flagging — with every block anchored to page + bounding box + char span that an audit script re-verifies against the source. Use for PDF 解析、文献解析、双栏阅读顺序、表格提取、页眉页脚分离、footnote/公式定位; scanned PDFs without a text layer are reported honestly, not guessed.
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 ## Skill root — run the scripts from anywhere

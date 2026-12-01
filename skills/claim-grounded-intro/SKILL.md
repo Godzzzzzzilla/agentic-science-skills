@@ -2,7 +2,7 @@
 name: claim-grounded-intro
 description: Write introduction & related-work sections where every citation is real, every paraphrase accurate, and every research gap derives from cited works' stated limitations — with a light verification layer (citation existence + verbatim quote backtracking), not heavy coverage metrics. Use for 引言写作、相关工作、研究空白推导、literature review drafting、贡献映射; gaps without ≥2 supporting citations are marked as author judgment, never stated as fact.
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 ## Skill root — run the scripts from anywhere

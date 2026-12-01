@@ -224,11 +224,17 @@ def is_band_repeat(txt, side, repeated):
 # ---------------------------------------------------------------- columns
 
 def detect_columns(body_lines, page_width):
-    """True column gap = vertical strip empty of words across ~all body rows."""
+    """Improved column detection supporting multiple columns (2, 3, 4).
+    
+    Uses row-empty criterion to find the best column split(s).
+    Returns (n_cols, split_x or list of splits).
+    """
     if len(body_lines) < 6:
         return 1, None
     rows = sorted({round(l[2]) for l in body_lines})
     total_rows = len(rows)
+    
+    # First, try to detect the best single split (2 columns)
     best_split, best_score = None, -1.0
     for frac in [i / 40.0 for i in range(8, 33)]:
         split = frac * page_width
@@ -242,13 +248,72 @@ def detect_columns(body_lines, page_width):
         score = empty_rows / max(1, total_rows) - 2.0 * spanners / max(1, len(body_lines))
         if score > best_score:
             best_score, best_split = score, split
+    
     if best_split is None or best_score < 0.8:
         return 1, None
+    
+    # Check if both sides have enough content
     left_rows = sum(1 for l in body_lines if (l[1] + l[3]) / 2.0 < best_split)
     right_rows = len(body_lines) - left_rows
     if min(left_rows, right_rows) < 0.2 * len(body_lines):
         return 1, None
+    
+    # Try to detect additional splits for multi-column layouts
+    # Split each side recursively if it looks like it has more columns
+    splits = [best_split]
+    
+    # Check left side for potential additional split (3 columns)
+    left_lines = [l for l in body_lines if (l[1] + l[3]) / 2.0 < best_split]
+    if len(left_lines) >= 4:
+        left_split, left_score = _find_split_in_subset(left_lines, page_width, 0.0, best_split)
+        if left_split is not None and left_score > 0.7:
+            # Check if both sub-sides have enough content
+            ll_rows = sum(1 for l in left_lines if (l[1] + l[3]) / 2.0 < left_split)
+            lr_rows = len(left_lines) - ll_rows
+            if min(ll_rows, lr_rows) >= 0.25 * len(left_lines):
+                splits = sorted([left_split, best_split])
+                return 3, splits
+    
+    # Check right side for potential additional split (3 columns)
+    right_lines = [l for l in body_lines if (l[1] + l[3]) / 2.0 >= best_split]
+    if len(right_lines) >= 4:
+        right_split, right_score = _find_split_in_subset(right_lines, page_width, best_split, page_width)
+        if right_split is not None and right_score > 0.7:
+            # Check if both sub-sides have enough content
+            rl_rows = sum(1 for l in right_lines if (l[1] + l[3]) / 2.0 < right_split)
+            rr_rows = len(right_lines) - rl_rows
+            if min(rl_rows, rr_rows) >= 0.25 * len(right_lines):
+                return 3, sorted([best_split, right_split])
+    
+    # 2 columns: return scalar split (not list)
     return 2, best_split
+
+
+def _find_split_in_subset(lines, page_width, x_min, x_max):
+    """Find the best column split within a subset of lines."""
+    if len(lines) < 4:
+        return None, -1.0
+    rows = sorted({round(l[2]) for l in lines})
+    total_rows = len(rows)
+    best_split, best_score = None, -1.0
+    
+    # Search in the range [x_min + 10%, x_max - 10%]
+    search_min = x_min + (x_max - x_min) * 0.15
+    search_max = x_min + (x_max - x_min) * 0.85
+    
+    for frac in [i / 40.0 for i in range(1, 39)]:
+        split = search_min + (search_max - search_min) * frac
+        lo, hi = split - 12.0, split + 12.0
+        empty_rows = 0
+        for y in rows:
+            hits = [l for l in lines if abs(l[2] - y) < 3.0 and l[1] < hi and l[3] > lo]
+            if not hits:
+                empty_rows += 1
+        spanners = sum(1 for l in lines if l[1] < lo and l[3] > hi)
+        score = empty_rows / max(1, total_rows) - 2.0 * spanners / max(1, len(lines))
+        if score > best_score:
+            best_score, best_split = score, split
+    return best_split, best_score
 
 # ---------------------------------------------------------------- heuristics
 
@@ -321,10 +386,15 @@ def parse(path):
         n_col, split = detect_columns(body_lines, page_w)
 
         full_width = set()
-        if n_col == 2 and split is not None:
+        if n_col >= 2 and split is not None:
+            # For multi-column, check if line crosses ANY split boundary
+            splits_list = split if isinstance(split, list) else [split]
             for idx, l in enumerate(lines):
-                if l[1] < split - 6 and l[3] > split + 6:
-                    full_width.add(idx)
+                for s in splits_list:
+                    if l[1] < s - 6 and l[3] > s + 6:
+                        full_width.add(idx)
+                        break
+        
         col_ev = None
         if n_col == 2:
             left = sum(1 for idx, l in enumerate(lines)
@@ -333,6 +403,16 @@ def parse(path):
                         if idx not in full_width and (l[1] + l[3]) / 2.0 >= split)
             col_ev = {"split_x": round(split, 1), "left_lines": left,
                       "right_lines": right, "full_width_lines": len(full_width)}
+        elif n_col == 3:
+            s1, s2 = split
+            c1 = sum(1 for idx, l in enumerate(lines)
+                     if idx not in full_width and (l[1] + l[3]) / 2.0 < s1)
+            c2 = sum(1 for idx, l in enumerate(lines)
+                     if idx not in full_width and s1 <= (l[1] + l[3]) / 2.0 < s2)
+            c3 = sum(1 for idx, l in enumerate(lines)
+                     if idx not in full_width and (l[1] + l[3]) / 2.0 >= s2)
+            col_ev = {"split_x": [round(s1, 1), round(s2, 1)], "c1_lines": c1,
+                      "c2_lines": c2, "c3_lines": c3, "full_width_lines": len(full_width)}
 
         entries = []
         for idx, (p, x0, y0, x1, y1, text) in enumerate(lines):
@@ -340,7 +420,17 @@ def parse(path):
                 col = 0
             else:
                 mid = (x0 + x1) / 2.0
-                col = 1 if (n_col == 1 or split is None or mid < split) else 2
+                if n_col == 1 or split is None:
+                    col = 1
+                elif n_col == 2:
+                    col = 1 if mid < split else 2
+                elif n_col == 3:
+                    if mid < split[0]:
+                        col = 1
+                    elif mid < split[1]:
+                        col = 2
+                    else:
+                        col = 3
             side = sides.get(id(lines[idx]))
             btype = "body"
             if side is not None and is_band_repeat(text, side, repeated):

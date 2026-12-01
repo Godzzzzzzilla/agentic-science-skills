@@ -2,7 +2,7 @@
 name: citation-align-manager
 description: Align in-text citations with the reference list, merge duplicate entries with recorded justification, renumber by first occurrence, and verify every step — author-name normalization handles particles (van der Berg, de la Cruz) and compound surnames; metadata is taken verbatim from the original list, missing DOI/volume stays empty, never completed. Use for 参考文献管理、引用对齐、文献去重、编号重排、citation checking、参考文献格式统一.
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 ## Skill root — run the scripts from anywhere

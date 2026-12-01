@@ -218,7 +218,7 @@ def analyze(src_dir):
 
 
 def triage_log(log_text):
-    """Compile log -> triaged diagnosis with file/line/class/fix."""
+    """Improved compile log triage with more error classes and better suggestions."""
     diag = []
     file_cursor = "main.tex"
     for line in log_text.split("\n"):
@@ -226,30 +226,69 @@ def triage_log(log_text):
         if fm:
             file_cursor = os.path.basename(fm.group(1))
         lm = re.search(r"^l\.(\d+)", line)
+        line_no = int(lm.group(1)) if lm else None
+        msg = line.strip()[:140]
+        # Undefined control sequence (missing package or typo)
         if "Undefined control sequence" in line:
-            diag.append({"file": file_cursor, "line": (int(lm.group(1)) if lm else None),
-                         "error_class": "package_or_command",
-                         "message": line.strip()[:120],
-                         "suggested_fix": "add missing \\usepackage or fix the command name"})
+            diag.append({"file": file_cursor, "line": line_no,
+                         "error_class": "undefined_command",
+                         "message": msg,
+                         "suggested_fix": "add the missing \\usepackage or fix the command name"})
+        # Missing $ inserted (math mode)
         elif "Missing $ inserted" in line:
-            diag.append({"file": file_cursor, "line": (int(lm.group(1)) if lm else None),
+            diag.append({"file": file_cursor, "line": line_no,
                          "error_class": "math_mode",
-                         "message": line.strip()[:120],
-                         "suggested_fix": "close math mode; escape _ ^ outside math"})
+                         "message": msg,
+                         "suggested_fix": "close math mode; escape _ ^ & outside math"})
+        # Misplaced alignment tab (unescaped &)
         elif "Misplaced alignment tab character &" in line:
-            diag.append({"file": file_cursor, "line": (int(lm.group(1)) if lm else None),
-                         "error_class": "escape",
-                         "message": line.strip()[:120],
+            diag.append({"file": file_cursor, "line": line_no,
+                         "error_class": "unescaped_ampersand",
+                         "message": msg,
                          "suggested_fix": "replace bare & with \\& outside tabular/align"})
-        elif "File .* not found" in line or re.search(r"! LaTeX Error: File `([^']+)' not found", line):
+        # File not found
+        elif re.search(r"! LaTeX Error: File `([^']+)' not found", line):
             m = re.search(r"File `([^']+)' not found", line)
-            diag.append({"file": file_cursor, "line": None, "error_class": "file_not_found",
-                         "message": (m.group(1) if m else line.strip())[:120],
-                         "suggested_fix": "fix path/case or remove the dependency"})
-        elif "! LaTeX Error:" in line or "! Package .* Error:" in line:
-            diag.append({"file": file_cursor, "line": (int(lm.group(1)) if lm else None),
+            diag.append({"file": file_cursor, "line": line_no,
+                         "error_class": "file_not_found",
+                         "message": m.group(1) if m else msg,
+                         "suggested_fix": "fix the path/case or remove the dependency"})
+        # Package error (missing package file)
+        elif re.search(r"! Package ([\w-]+) Error", line):
+            m = re.search(r"! Package ([\w-]+) Error", line)
+            diag.append({"file": file_cursor, "line": line_no,
+                         "error_class": "package_error",
+                         "message": msg,
+                         "suggested_fix": "fix the package usage or add the package"})
+        # Environment error
+        elif "Environment" in line and ("undefined" in line or "not defined" in line):
+            diag.append({"file": file_cursor, "line": line_no,
+                         "error_class": "undefined_environment",
+                         "message": msg,
+                         "suggested_fix": "check the environment name or add the required package"})
+        # Duplicate labels
+        elif "duplicate" in line.lower() and "label" in line.lower():
+            diag.append({"file": file_cursor, "line": line_no,
+                         "error_class": "duplicate_label",
+                         "message": msg,
+                         "suggested_fix": "rename duplicate labels to unique values"})
+        # Warning (overfull/underfull boxes)
+        elif "Overfull \\hbox" in line or "Underfull \\hbox" in line:
+            diag.append({"file": file_cursor, "line": line_no,
+                         "error_class": "layout_warning",
+                         "message": msg,
+                         "suggested_fix": "adjust line breaks or margins (warning only)"})
+        # Font errors
+        elif "font" in line.lower() and ("not found" in line or "error" in line.lower()):
+            diag.append({"file": file_cursor, "line": line_no,
+                         "error_class": "font_error",
+                         "message": msg,
+                         "suggested_fix": "install the font or switch to an available font"})
+        # Generic LaTeX error
+        elif "! LaTeX Error:" in line:
+            diag.append({"file": file_cursor, "line": line_no,
                          "error_class": "latex_error",
-                         "message": line.strip()[:120],
+                         "message": msg,
                          "suggested_fix": "read the message; fix the named construct"})
     # dedupe
     seen, out = set(), []
@@ -258,11 +297,11 @@ def triage_log(log_text):
         if k not in seen:
             seen.add(k)
             out.append(d)
-    return out[:40]
+    return out[:50]
 
 
 def compile_pdf(src_dir, out_dir):
-    """Multi-backend compile. Returns dict(status, pdf, pages, log, passes)."""
+    """Multi-backend compile with improved PDF verification and fallback."""
     passes = []
     main = None
     for p in sorted(glob.glob(os.path.join(src_dir, "*.tex"))):
@@ -273,6 +312,7 @@ def compile_pdf(src_dir, out_dir):
     if main is None:
         return {"status": "no_main", "pdf": None, "pages": None, "log": "", "passes": passes}
     base = os.path.splitext(os.path.basename(main))[0]
+    # Try latexmk first (handles refs automatically), then pdflatex, xelatex, tectonic
     attempts = [["latexmk", "-pdf", "-interaction=nonstopmode", "-f", base],
                 ["pdflatex", "-interaction=nonstopmode", base],
                 ["xelatex", "-interaction=nonstopmode", base],
