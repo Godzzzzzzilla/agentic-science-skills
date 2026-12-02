@@ -1,0 +1,10 @@
+name: source-bound-schematic-studio
+version: "1.0.0"
+challenge_id: challenge-98e5a474
+workorder: schematic
+entrypoint: scripts/run.py
+resources:
+  - scripts/run.py
+  - scripts/audit.py
+  - scripts/selftest.py
+  - references/output-contract.md

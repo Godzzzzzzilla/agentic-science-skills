@@ -1,0 +1,10 @@
+name: paper-to-evidence-slides
+version: "1.0.0"
+challenge_id: ppt-c7b80f0d
+workorder: paper_to_slides
+entrypoint: scripts/run.py
+resources:
+  - scripts/run.py
+  - scripts/audit.py
+  - scripts/selftest.py
+  - references/output-contract.md

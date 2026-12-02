@@ -1,0 +1,10 @@
+name: apparatus-route-drafter
+version: "1.0.0"
+challenge_id: challenge-9034312d
+workorder: apparatus_route
+entrypoint: scripts/run.py
+resources:
+  - scripts/run.py
+  - scripts/audit.py
+  - scripts/selftest.py
+  - references/output-contract.md

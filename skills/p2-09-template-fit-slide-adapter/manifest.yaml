@@ -1,0 +1,10 @@
+name: template-fit-slide-adapter
+version: "1.0.0"
+challenge_id: ppt-710fbc72
+workorder: ppt_template
+entrypoint: scripts/run.py
+resources:
+  - scripts/run.py
+  - scripts/audit.py
+  - scripts/selftest.py
+  - references/output-contract.md

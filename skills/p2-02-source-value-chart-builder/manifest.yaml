@@ -1,0 +1,10 @@
+name: source-value-chart-builder
+version: "1.0.0"
+challenge_id: challenge-1bd90d8a
+workorder: source_value_chart
+entrypoint: scripts/run.py
+resources:
+  - scripts/run.py
+  - scripts/audit.py
+  - scripts/selftest.py
+  - references/output-contract.md

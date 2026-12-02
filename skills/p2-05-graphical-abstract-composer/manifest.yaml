@@ -1,0 +1,10 @@
+name: graphical-abstract-composer
+version: "1.0.0"
+challenge_id: graphical-abstract-7030fff2
+workorder: graphical_abstract
+entrypoint: scripts/run.py
+resources:
+  - scripts/run.py
+  - scripts/audit.py
+  - scripts/selftest.py
+  - references/output-contract.md

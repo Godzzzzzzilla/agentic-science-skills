@@ -1,0 +1,10 @@
+name: editable-ppt-workshop
+version: "1.0.0"
+challenge_id: ppt-6ad93034
+workorder: ppt_build_edit
+entrypoint: scripts/run.py
+resources:
+  - scripts/run.py
+  - scripts/audit.py
+  - scripts/selftest.py
+  - references/output-contract.md

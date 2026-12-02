@@ -1,0 +1,10 @@
+name: presentation-story-architect
+version: "1.0.0"
+challenge_id: challenge-20870c35
+workorder: presentation_structure
+entrypoint: scripts/run.py
+resources:
+  - scripts/run.py
+  - scripts/audit.py
+  - scripts/selftest.py
+  - references/output-contract.md

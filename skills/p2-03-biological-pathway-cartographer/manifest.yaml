@@ -1,0 +1,10 @@
+name: biological-pathway-cartographer
+version: "1.0.0"
+challenge_id: challenge-83d4f050
+workorder: biological_pathway
+entrypoint: scripts/run.py
+resources:
+  - scripts/run.py
+  - scripts/audit.py
+  - scripts/selftest.py
+  - references/output-contract.md
