@@ -1,9 +1,20 @@
 # Graphical Abstract（图形摘要）
 
-用模块卡片概括研究问题—方法—结果—结论；每个卡片挂来源锚点，不添加材料外意象。
+问题—方法—关键结果—意义四栏；每栏只放来源已有信息；关键数值直接标注；不添加材料外意象。
 
-Challenge: `graphical-abstract-7030fff2` · workorder `graphical_abstract`
+**Workorder:** `graphical_abstract` · **Challenge:** `graphical-abstract-7030fff2`
 
-Run: `python3 scripts/run.py all` then `python3 scripts/run.py audit`.
-Self-test: `python3 scripts/selftest.py`.
-No third-party Python packages are required; the PPTX is written as standard OOXML.
+Run:
+
+```bash
+python3 scripts/run.py all
+python3 scripts/run.py audit
+```
+
+Self-test: `python3 scripts/selftest.py`. Pure Python standard library; the PPTX is written as standard OOXML.
+
+## Outputs
+
+- `figure.svg`
+- `result.json`
+- evidence map + caption/notes + preview PDF/PNG

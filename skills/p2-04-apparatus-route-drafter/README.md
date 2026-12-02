@@ -1,9 +1,20 @@
 # 实验装置与技术路线图
 
-装置模块与步骤按来源顺序组织；分组边界、流向箭头与阶段编号可核验。
+装置模块、阶段边界、样本/信号流向、步骤编号；每个模块和步骤挂来源锚点。
 
-Challenge: `challenge-9034312d` · workorder `apparatus_route`
+**Workorder:** `apparatus_route` · **Challenge:** `challenge-9034312d`
 
-Run: `python3 scripts/run.py all` then `python3 scripts/run.py audit`.
-Self-test: `python3 scripts/selftest.py`.
-No third-party Python packages are required; the PPTX is written as standard OOXML.
+Run:
+
+```bash
+python3 scripts/run.py all
+python3 scripts/run.py audit
+```
+
+Self-test: `python3 scripts/selftest.py`. Pure Python standard library; the PPTX is written as standard OOXML.
+
+## Outputs
+
+- `figure.svg`
+- `result.json`
+- evidence map + caption/notes + preview PDF/PNG

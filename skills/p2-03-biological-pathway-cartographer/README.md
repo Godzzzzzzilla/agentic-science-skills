@@ -1,9 +1,20 @@
 # 生物机制图与通路图
 
-方向（激活/抑制/上下游）必须来自来源文本；严禁把抑制画成激活、把包含画成并列。
+胞外/膜/胞质/核分区、激活与抑制的箭头语义、上下游方向必须来自原文动词或显式边。
 
-Challenge: `challenge-83d4f050` · workorder `biological_pathway`
+**Workorder:** `biological_pathway` · **Challenge:** `challenge-83d4f050`
 
-Run: `python3 scripts/run.py all` then `python3 scripts/run.py audit`.
-Self-test: `python3 scripts/selftest.py`.
-No third-party Python packages are required; the PPTX is written as standard OOXML.
+Run:
+
+```bash
+python3 scripts/run.py all
+python3 scripts/run.py audit
+```
+
+Self-test: `python3 scripts/selftest.py`. Pure Python standard library; the PPTX is written as standard OOXML.
+
+## Outputs
+
+- `figure.svg`
+- `result.json`
+- evidence map + caption/notes + preview PDF/PNG

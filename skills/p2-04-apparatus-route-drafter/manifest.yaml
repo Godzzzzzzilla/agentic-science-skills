@@ -1,10 +1,17 @@
 name: apparatus-route-drafter
-version: "1.0.0"
+version: "2.0.0"
 challenge_id: challenge-9034312d
 workorder: apparatus_route
 entrypoint: scripts/run.py
 resources:
   - scripts/run.py
+  - scripts/p2_core.py
+  - scripts/p2_source.py
+  - scripts/p2_draw.py
+  - scripts/p2_slides.py
+  - scripts/p2_render.py
   - scripts/audit.py
   - scripts/selftest.py
   - references/output-contract.md
+  - references/quality-gates.md
+  - examples/README.md
