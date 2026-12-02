@@ -1,9 +1,20 @@
 # 学术 PPT 生成与编辑
 
-基于给定模板/起始稿做可编辑修改；保留母版、页脚、配色；每页标注来源与改动。
+保留给定模板的母版/版式/主题；优先改占位符文本；不足页才追加页面；每页标注改动。
 
-Challenge: `ppt-6ad93034` · workorder `ppt_build_edit`
+**Workorder:** `ppt_build_edit` · **Challenge:** `ppt-6ad93034`
 
-Run: `python3 scripts/run.py all` then `python3 scripts/run.py audit`.
-Self-test: `python3 scripts/selftest.py`.
-No third-party Python packages are required; the PPTX is written as standard OOXML.
+Run:
+
+```bash
+python3 scripts/run.py all
+python3 scripts/run.py audit
+```
+
+Self-test: `python3 scripts/selftest.py`. Pure Python standard library; the PPTX is written as standard OOXML.
+
+## Outputs
+
+- `presentation.pptx`
+- `result.json`
+- evidence map + caption/notes + preview PDF/PNG

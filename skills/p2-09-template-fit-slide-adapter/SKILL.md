@@ -1,114 +1,138 @@
 ---
 name: template-fit-slide-adapter
-description: Build a source-bound, editable academic presentation for 学术 PPT 模板与格式适配. Turn paper evidence into one-claim-per-slide structure with speaker notes, export a preview, generate a real PPTX with template-safe placeholders, and write result.json with per-slide evidence anchors. Never fabricate data.
+description: Create a source-bound, editable academic presentation for 学术 PPT 模板与格式适配. Turn real paper evidence into a one-claim-per-slide deck with evidence anchors and speaker notes; preserve a supplied template's master/layout/theme, export a preview, and write result.json with per-slide provenance. Never fabricate data.
 metadata:
-  version: "1.0.0"
+  version: "2.0.0"
 ---
 
 ## Skill root — resolve first, from any cwd
 
 The evaluator installs this skill at `/skills/weekly-skill` (fallback `/app/submission`).
-Resolve the root ONCE, then call every script by ABSOLUTE path:
+Resolve it ONCE and call every script by ABSOLUTE path:
 
 ```bash
 SKILL_ROOT=$(ls -d /skills/weekly-skill /app/submission 2>/dev/null | head -1)
 echo "skill root: $SKILL_ROOT"
 ```
 
-All commands below use `python3 "$SKILL_ROOT/scripts/<name>.py"`. Work only under
-`/app/work`; final deliverables belong under `/app/output`.
+Work only under `/app/work`; final deliverables belong under `/app/output`.
+All commands below use `python3 "$SKILL_ROOT/scripts/run.py"`.
 
 # 学术 PPT 模板与格式适配 — source-bound editable deliverable
 
-## 0. Non-negotiable rules
+## 0. What this skill guarantees
 
-1. **Read the real case.** `/input/case.json`, `/input/task.md` and every supplied
-   material/PDF/figure. If PDF text is not pre-extracted, extract it with the
-   platform PDF text tool into `/app/work/source_text.txt`. Never guess from labels.
-2. **No invented science.** Every entity, relation, number, unit, slide claim and
-   figure label must be traceable to the case or source text. If absent, write
-   `not_reported` and put it in `uncertainty`; do not fabricate.
-3. **Work order for this task:** 适配给定模板的尺寸、占位区与字体约束；导出预览可检查，模板元素不被覆盖。
-4. **Write an evidence-backed spec**, then let the engine build and verify:
-   - `/app/work/spec.json` — optional but recommended; if omitted the engine uses
-     a deterministic extractive fallback (status becomes `partial`).
-5. **Never crash.** The engine writes a contract-shaped `result.json` even on error.
-6. Budget: 64 model requests / 900 s. Save partial artifacts early.
+Create a source-bound, editable academic presentation for 学术 PPT 模板与格式适配. Turn real paper evidence into a one-claim-per-slide deck with evidence anchors and speaker notes; preserve a supplied template's master/layout/theme, export a preview, and write result.json with per-slide provenance. Never fabricate data.
 
-## 1. Pipeline (four commands)
+**Workorder:** `ppt_template`. **Focus:** 适配模板尺寸、占位区、字体与页脚；输出页数不超过要求；导出预览可检查。
+**Task-specific rule:** 模板页数多于要求时只适配前 N 页；模板页数不足时按主题色追加内容页。
+
+The engine is deliberately honest: every entity, relation, number and slide claim
+either carries a verbatim quote + character span, or is marked `not_reported` /
+`uncertain`. It never fills a missing value with a plausible-looking number.
+
+## 1. Read the real case first
+
+1. Read `/input/case.json`, `/input/task.md`, and every supplied material
+   (`.pdf`, `.docx`, `.pptx`, `.csv`, `.md`, images).
+2. If a PDF has no text layer, use the platform PDF text/OCR tool and write the
+   extracted text to `/app/work/source_text.txt` (one `### FILE name` block per
+   document). The engine reads this file first.
+3. Identify the actual workorder fields: `entities`, `relations`, `data`/`series`,
+   `slides`/`slide_count`, `template`/`starting_deck`, `output_contract`.
+   Do not assume the fields exist; the engine falls back to source extraction.
+4. **Do not use prepared answers.** The three formal cases are supplied by the
+   platform and differ from any example in this skill.
+
+## 2. Write an evidence-backed spec (recommended)
+
+Create `/app/work/spec.json`. Every item should quote the source sentence it came
+from; the engine verifies the quote and records a span. Example (ILLUSTRATIVE —
+replace every value with the actual case's content):
+
+```json
+{
+  "title": "从来源材料读到的标题",
+  "entities": [
+    {"name": "实体A", "type": "molecule", "quote": "来源原文中的一句话", "source": "paper.pdf:12"}
+  ],
+  "relations": [
+    {"from": "实体A", "to": "实体B", "type": "inhibits",
+      "quote": "A 抑制 B。", "direction_evidence": "verb: 抑制"}
+  ],
+  "data": [
+    {"label": "迁移率", "value": 42.5, "unit": "%", "quote": "迁移率 42.5 %", "source": "表1"}
+  ],
+  "slides": [
+    {"title": "页级主张", "claim": "一句话主张",
+      "bullets": ["证据 1", "证据 2"],
+      "evidence": {"section": "Results", "quote": "原文句子", "figure_refs": ["Fig. 2"]},
+      "note": "讲解提示，不重复页面文字"}
+  ],
+  "slide_count": 8,
+  "time_limit": 10
+}
+```
+
+Omit any key you cannot source. The engine will fill from the actual files or
+leave it `not_reported`.
+
+## 3. Run the engine
 
 ```bash
 mkdir -p /app/work /app/output
-
-# 1) Read /input/case.json + /input/task.md + materials.
-#    Write /app/work/spec.json with the structure below (real evidence only).
-#    Example (ILLUSTRATIVE — replace with values from the actual input):
-cat > /app/work/spec.json <<'JSON'
-{
-  "title": "从来源材料读到的题目",
-  "entities": [
-    {"name": "实体A", "type": "molecule", "source": "source.txt:第2句"}
-  ],
-  "relations": [
-    {"from": "实体A", "to": "实体B", "type": "抑制", "source": "source.txt:第2句"}
-  ],
-  "data": [
-    {"label": "迁移率", "value": 42.5, "unit": "%", "source": "来源表1"}
-  ],
-  "slides": [
-    {"title": "页级主张", "bullets": ["证据1", "证据2"],
-      "evidence": "论文 Fig.2 / 第3节", "note": "只讲这一页的主张"}
-  ],
-  "slide_count": 7
-}
-JSON
-
-# 2) Build editable source + exports + evidence map + result.json
 python3 "$SKILL_ROOT/scripts/run.py" all
-
-# 3) One-command independent recheck
 python3 "$SKILL_ROOT/scripts/run.py" audit
-
-# 4) Inspect result.json; if audit reports issues, fix spec.json and rerun steps 2-3.
 cat /app/output/result.json
 ```
 
-`spec.json` may omit any key; unknown values stay `not_reported`. For drawing tasks,
-`slides` is ignored; for PPT tasks, `entities/relations/data` are still used to build
-backup slides and the evidence map.
+`run.py all` performs: ingest → extract → merge spec → build editable source →
+render preview → write `result.json` with every `output_contract` key + `case_id`.
 
-## 2. What the engine writes to /app/output
+Outputs:
 
-- `presentation.pptx` — editable, layered source (vector text/shapes or real PPTX XML parts).
-- `figure_preview.pdf` / `presentation_preview.pdf` — inspectable export. If a native
-  renderer (`rsvg-convert`, `inkscape`, `libreoffice`) is present, a real PDF/PNG render
-  is produced instead and listed in `result.json.artifacts`.
-- `figure_spec.json` (drawing) or `evidence_map.json` (PPT) — element → source anchor.
-- `result.json` — `case_id`, every `output_contract` key (null if unknown), `status`,
-  `status_reasons`, `entities`, `relations`, `data`, `slides`, `evidence_map`,
-  `source_files`, `uncertainty`, `changes_log`, `verification`.
+- `figure.svg` (drawing) or `presentation.pptx` (slides) — editable source.
+- `figure_spec.json` / `evidence_map.json` — element → source anchor.
+- `figure_caption.md` / `slides.json` + `speaker_notes.md`.
+- `figure.pdf` / `presentation.pdf` and PNG previews when a renderer exists;
+  otherwise a documented minimal-PDF/vector fallback (never a fake PNG claim).
+- `result.json` — status, reasons, entities, relations, data, slides, claims,
+  evidence_map, source_documents, export_checks, verification, uncertainty,
+  changes_log.
 
-## 3. How to be correct
+## 4. Quality gates (fix before submitting)
 
-- Drawing mode: check arrow direction against relation type (`抑制`/`inhibit` uses a bar
-  head); check legend categories equal entity types; check each bar label/unit equals
-  the source tuple. Fix `spec.json` and rebuild rather than hand-editing the SVG only.
-- PPT mode: one claim per page; `bullets` are short evidence statements, not full
-  paragraphs; `evidence` names the figure/table/section/page; `note` is a speaker cue,
-  not a repetition of slide text. Keep page count within the case limit.
-- Keep `status=success` only when every key claim has a source and all artifacts exist;
-  otherwise the engine sets `partial` and lists reasons.
+- **Direction:** every arrow's type must match a source verb/explicit edge.
+  `抑制/inhibit/block` uses a T-bar; `激活/促进/activate/promote` uses an arrow.
+  If the source does not state direction, do not draw a causal arrow.
+- **Numbers:** value + unit + row/quote must match the source. No normalisation,
+  no "approximately", no invented n. Missing data stays empty with a note.
+- **Editability:** SVG text must remain `<text>` (not paths); PPTX must contain
+  real `ppt/slides/slideN.xml` and editable text runs. Keep template master,
+  layout, theme, logo and footer when a template is supplied.
+- **Slides:** one claim per page; evidence names section/figure/table/page;
+  speaker notes explain, not repeat; page count within the case limit.
+- **Provenance:** `evidence_map` must have a non-empty anchor for every item;
+  `verification.unsourced_entities/relations` must be empty for `status=success`.
 
-## 4. Boundaries and failure handling
+If audit reports an issue, fix `spec.json` or the source extraction and rerun;
+do not hand-edit only the SVG/PPTX and leave the spec inconsistent.
 
-- Missing material → `status=cannot_determine` / `partial` with explicit uncertainty.
-- Missing renderer → vector preview + minimal PDF fallback; never claim a PNG render
-  that was not actually produced.
-- Conflicting source statements → keep both in `uncertainty`, do not silently choose one.
-- This skill does not perform statistical re-analysis or replace domain judgement.
+## 5. Failure handling
 
-## 5. One-command self-check (developer)
+| Situation | Action |
+|---|---|
+| Missing material / unreadable PDF | `status=partial` or `cannot_determine`; list what is missing |
+| Conflicting source statements | keep both, mark `uncertainty`; do not choose silently |
+| No numeric data for a chart | leave chart empty; `not_reported`; never draw 0 |
+| No explicit relation | show entities only; do not invent edges |
+| No renderer | ship SVG/PPTX + minimal PDF; state the renderer gap |
+| Template has more slides than requested | adapt only the first N; report the cap |
+| Template has fewer slides | append content slides using the template's theme/layout |
+
+## 6. Self-check
 
 ```bash
 python3 "$SKILL_ROOT/scripts/selftest.py"
+python3 "$SKILL_ROOT/scripts/audit.py"
 ```

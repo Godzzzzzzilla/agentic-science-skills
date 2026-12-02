@@ -1,9 +1,20 @@
 # 学术 PPT 模板与格式适配
 
-适配给定模板的尺寸、占位区与字体约束；导出预览可检查，模板元素不被覆盖。
+适配模板尺寸、占位区、字体与页脚；输出页数不超过要求；导出预览可检查。
 
-Challenge: `ppt-710fbc72` · workorder `ppt_template`
+**Workorder:** `ppt_template` · **Challenge:** `ppt-710fbc72`
 
-Run: `python3 scripts/run.py all` then `python3 scripts/run.py audit`.
-Self-test: `python3 scripts/selftest.py`.
-No third-party Python packages are required; the PPTX is written as standard OOXML.
+Run:
+
+```bash
+python3 scripts/run.py all
+python3 scripts/run.py audit
+```
+
+Self-test: `python3 scripts/selftest.py`. Pure Python standard library; the PPTX is written as standard OOXML.
+
+## Outputs
+
+- `presentation.pptx`
+- `result.json`
+- evidence map + caption/notes + preview PDF/PNG
